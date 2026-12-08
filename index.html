@@ -1,0 +1,1117 @@
+<!DOCTYPE html>
+<html lang="id" class="scroll-smooth">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Pengolah File CSV — Jurnal Dinamika (UMP)</title>
+
+  <!-- Google Fonts: Inter -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'sans-serif'],
+          },
+          colors: {
+            dinamika: {
+              dark: '#0F172A',
+              navy: '#0047AB',
+              blue: '#0052CC',
+              sky: '#38BDF8',
+              gold: '#F5B800',
+              surface: '#F8FAFC',
+            }
+          }
+        }
+      }
+    };
+  </script>
+
+  <!-- Lucide Icons -->
+  <script src="https://unpkg.com/lucide@latest"></script>
+
+  <!-- PapaParse (CSV Parsing) & SheetJS / XLSX (Excel Export) -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/PapaParse/5.4.1/papaparse.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+
+  <!-- Three.js & GSAP + ScrollTrigger -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.5/gsap.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.5/ScrollTrigger.min.js"></script>
+
+  <style>
+    /* Tampilan Bersih, Kontras Tinggi & Ramah Mata */
+    body {
+      background-color: #F8FAFC;
+      color: #0F172A;
+      font-size: 17px;
+      line-height: 1.6;
+      overflow-x: hidden;
+    }
+
+    #bg-canvas {
+      position: fixed;
+      top: 0;
+      left: 0;
+      width: 100vw;
+      height: 100vh;
+      z-index: 0;
+      pointer-events: none;
+      opacity: 0.72;
+      transition: opacity 0.4s ease;
+    }
+
+    .glass-card {
+      background: rgba(255, 255, 255, 0.94);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      border: 2px solid rgba(203, 213, 225, 0.9);
+      box-shadow: 0 12px 30px -6px rgba(0, 71, 171, 0.08);
+    }
+
+    .custom-scrollbar::-webkit-scrollbar {
+      width: 10px;
+      height: 10px;
+    }
+    .custom-scrollbar::-webkit-scrollbar-track {
+      background: #F1F5F9;
+      border-radius: 9999px;
+    }
+    .custom-scrollbar::-webkit-scrollbar-thumb {
+      background: #94A3B8;
+      border-radius: 9999px;
+    }
+
+    .dropzone-active {
+      border-color: #0047AB !important;
+      background-color: rgba(0, 71, 171, 0.08) !important;
+      transform: scale(1.01);
+    }
+  </style>
+</head>
+<body class="antialiased selection:bg-blue-700 selection:text-white">
+
+  <!-- 3D Background Canvas -->
+  <canvas id="bg-canvas"></canvas>
+
+  <!-- Pesan Pemberitahuan Mengambang -->
+  <div id="toast-container" class="fixed bottom-6 right-6 z-50 flex flex-col gap-3 max-w-md w-full pointer-events-none px-4 sm:px-0"></div>
+
+  <!-- Tombol Kontrol Animasi 3D di Pojok Kanan Atas -->
+  <div class="fixed top-4 right-4 z-50">
+    <button id="toggle-3d-btn" type="button" class="flex items-center gap-2 px-4 py-2.5 rounded-full bg-white/95 hover:bg-blue-50 border-2 border-blue-200 text-slate-800 text-sm font-bold shadow-md transition-all">
+      <i data-lucide="sparkles" class="w-4 h-4 text-dinamika-navy"></i>
+      <span id="toggle-3d-label">Animasi 3D: Nyala</span>
+    </button>
+  </div>
+
+  <!-- Konten Utama -->
+  <main class="relative z-10">
+
+    <!-- BAGIAN PEMBUKA (HERO RINGKAS & JELAS) -->
+    <section id="hero" class="pt-16 pb-10 sm:pt-20 sm:pb-12 px-4 sm:px-6 lg:px-8">
+      <div class="max-w-5xl mx-auto text-center space-y-6 hero-animate">
+        <div class="inline-flex items-center gap-2 px-4 py-2 rounded-full bg-white border-2 border-blue-200 shadow-sm text-sm font-bold text-dinamika-navy">
+          <i data-lucide="book-open" class="w-4 h-4 text-amber-500"></i>
+          <span>Jurnal Nasional Dinamika • UMP</span>
+        </div>
+
+        <h1 class="text-3xl sm:text-5xl font-extrabold tracking-tight text-slate-900 leading-tight">
+          Pengolah File CSV <span class="text-dinamika-navy">Jurnal Dinamika</span>
+        </h1>
+
+        <p class="text-base sm:text-xl text-slate-700 max-w-3xl mx-auto leading-relaxed">
+          Ubah file CSV dari OJS menjadi file <strong>Excel yang rapi</strong> hanya dalam <strong>3 langkah mudah</strong>. Data Anda aman karena diproses langsung di komputer ini dan tidak dikirim ke internet.
+        </p>
+
+        <!-- Tombol Utama -->
+        <div class="flex flex-col sm:flex-row items-center justify-center gap-4 pt-2">
+          <button id="hero-pick-file-btn" type="button" class="w-full sm:w-auto inline-flex items-center justify-center gap-3 px-8 py-4 rounded-2xl bg-dinamika-navy hover:bg-blue-800 text-white font-bold text-lg shadow-lg shadow-blue-900/20 transition-all hover:-translate-y-0.5">
+            <i data-lucide="folder-open" class="w-6 h-6 text-amber-300"></i>
+            <span>Pilih File CSV Sekarang</span>
+          </button>
+
+          <button id="hero-load-sample-btn" type="button" class="w-full sm:w-auto inline-flex items-center justify-center gap-3 px-7 py-4 rounded-2xl bg-white hover:bg-amber-50 text-slate-900 border-2 border-slate-300 hover:border-amber-400 font-bold text-lg shadow-sm transition-all">
+            <i data-lucide="play-circle" class="w-6 h-6 text-dinamika-navy"></i>
+            <span>Coba Contoh Data</span>
+          </button>
+        </div>
+
+        <div class="pt-1">
+          <a href="https://jurnalnasional.ump.ac.id/index.php/Dinamika" target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-1.5 text-sm sm:text-base font-semibold text-dinamika-navy hover:text-blue-700 underline underline-offset-4">
+            <span>Buka Web Jurnal Dinamika</span>
+            <i data-lucide="external-link" class="w-4 h-4"></i>
+          </a>
+        </div>
+      </div>
+    </section>
+
+    <!-- AREA KERJA 3 LANGKAH MUDAH -->
+    <section id="workspace" class="pb-20 px-4 sm:px-6 lg:px-8">
+      <div class="max-w-5xl mx-auto space-y-8">
+
+        <!-- =============================================================== -->
+        <!-- LANGKAH 1: PILIH FILE CSV                                       -->
+        <!-- =============================================================== -->
+        <div class="glass-card rounded-3xl p-6 sm:p-8 space-y-5">
+          <div class="flex items-center gap-3.5">
+            <span class="w-11 h-11 rounded-2xl bg-dinamika-navy text-white text-xl font-extrabold flex items-center justify-center shrink-0 shadow-sm">1</span>
+            <div>
+              <h2 class="text-xl sm:text-2xl font-extrabold text-slate-900">Langkah 1: Pilih File CSV</h2>
+              <p class="text-sm sm:text-base text-slate-600">Masukkan file CSV yang sudah diunduh dari website OJS Jurnal Dinamika.</p>
+            </div>
+          </div>
+
+          <!-- Kotak Pilih File Besar -->
+          <div id="dropzone" class="border-3 border-dashed border-blue-300 hover:border-dinamika-navy rounded-2xl p-8 sm:p-10 text-center cursor-pointer transition-all bg-blue-50/40 hover:bg-blue-50/80 flex flex-col items-center justify-center">
+            <input type="file" id="csv-file-input" accept=".csv,.tsv,.txt" class="hidden" />
+            <div class="w-16 h-16 rounded-2xl bg-dinamika-navy text-white flex items-center justify-center mb-4 shadow-md">
+              <i data-lucide="file-up" class="w-8 h-8"></i>
+            </div>
+            <p class="text-lg sm:text-xl font-bold text-slate-900">
+              Klik di sini untuk memilih file CSV dari komputer Anda
+            </p>
+            <p class="text-sm sm:text-base text-slate-600 mt-1.5">
+              Atau tarik dan lepaskan file ke dalam kotak biru ini. Format pemisah akan dikenali otomatis.
+            </p>
+          </div>
+
+          <!-- Kotak Konfirmasi Hijau Setelah File Dimuat -->
+          <div id="file-success-box" class="hidden p-5 rounded-2xl bg-emerald-50 border-2 border-emerald-400 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+            <div class="flex items-start sm:items-center gap-3.5">
+              <div class="w-10 h-10 rounded-xl bg-emerald-600 text-white flex items-center justify-center shrink-0">
+                <i data-lucide="check-circle-2" class="w-6 h-6"></i>
+              </div>
+              <p id="file-success-message" class="text-base sm:text-lg font-bold text-emerald-950">
+                Berhasil! Ditemukan 0 baris data dari file.
+              </p>
+            </div>
+            <button id="change-file-btn" type="button" class="shrink-0 inline-flex items-center justify-center gap-2 px-5 py-3 rounded-xl bg-white hover:bg-emerald-100 text-emerald-900 border-2 border-emerald-500 font-bold text-base transition-colors">
+              <i data-lucide="refresh-cw" class="w-4 h-4"></i>
+              <span>Ganti File</span>
+            </button>
+          </div>
+        </div>
+
+        <!-- =============================================================== -->
+        <!-- LANGKAH 2: ATUR KOLOM (OPSIONAL)                                -->
+        <!-- =============================================================== -->
+        <div class="glass-card rounded-3xl p-6 sm:p-8 space-y-6">
+          <div class="flex items-center gap-3.5">
+            <span class="w-11 h-11 rounded-2xl bg-dinamika-blue text-white text-xl font-extrabold flex items-center justify-center shrink-0 shadow-sm">2</span>
+            <div>
+              <h2 class="text-xl sm:text-2xl font-extrabold text-slate-900">Langkah 2: Atur Kolom (Opsional)</h2>
+              <p class="text-sm sm:text-base text-slate-600">Jika sudah dirasa cukup rapi, bagian ini boleh dilewati dan langsung menuju Langkah 3.</p>
+            </div>
+          </div>
+
+          <!-- Bagian A: Pisahkan Nama / Kolom yang Digabung -->
+          <div class="p-5 sm:p-6 rounded-2xl bg-slate-50 border-2 border-slate-200 space-y-4">
+            <div class="flex items-center gap-2.5">
+              <i data-lucide="split" class="w-6 h-6 text-dinamika-navy"></i>
+              <h3 class="text-lg font-extrabold text-slate-900">A. Pisahkan Nama / Kolom yang Digabung</h3>
+            </div>
+            <p class="text-sm sm:text-base text-slate-600">
+              Gunakan fitur ini jika dalam satu kolom terdapat beberapa nama penulis yang digabung menjadi satu (misal: <em>Budi; Siti; Ahmad</em>).
+            </p>
+
+            <div class="grid grid-cols-1 md:grid-cols-12 gap-4 items-end">
+              <div class="md:col-span-5">
+                <label for="split-column-select" class="block text-base font-bold text-slate-800 mb-1.5">
+                  Pilih kolom yang ingin dipisah
+                </label>
+                <select id="split-column-select" class="w-full rounded-xl border-2 border-slate-300 bg-white px-4 py-3 text-base font-medium text-slate-900 focus:border-dinamika-navy outline-none">
+                  <option value="">-- Tidak perlu dipisah --</option>
+                </select>
+              </div>
+
+              <div class="md:col-span-4">
+                <label for="split-delimiter-select" class="block text-base font-bold text-slate-800 mb-1.5">
+                  Tanda pemisah di dalam kolom
+                </label>
+                <select id="split-delimiter-select" class="w-full rounded-xl border-2 border-slate-300 bg-white px-4 py-3 text-base font-medium text-slate-900 focus:border-dinamika-navy outline-none">
+                  <option value=";">Titik Koma ( ; )</option>
+                  <option value=",">Koma ( , )</option>
+                  <option value="/">Garis Miring ( / )</option>
+                </select>
+              </div>
+
+              <div class="md:col-span-3">
+                <button id="apply-split-btn" type="button" class="w-full inline-flex items-center justify-center gap-2 px-5 py-3.5 rounded-xl bg-dinamika-navy hover:bg-blue-800 text-white font-bold text-base shadow-sm transition-all">
+                  <i data-lucide="scissors" class="w-5 h-5"></i>
+                  <span>Pisahkan Sekarang</span>
+                </button>
+              </div>
+            </div>
+
+            <div id="split-active-notice" class="hidden pt-1 flex items-center justify-between gap-2 text-sm font-semibold text-blue-800 bg-blue-100/80 px-4 py-2.5 rounded-xl">
+              <span id="split-active-text">Kolom sedang dipisahkan menjadi beberapa kolom baru.</span>
+              <button id="cancel-split-btn" type="button" class="underline hover:text-blue-950 font-bold">Batalkan Pemisahan</button>
+            </div>
+          </div>
+
+          <!-- Bagian B: Pembersihan Otomatis -->
+          <div class="p-5 sm:p-6 rounded-2xl bg-slate-50 border-2 border-slate-200 space-y-3.5">
+            <div class="flex items-center gap-2.5">
+              <i data-lucide="sparkles" class="w-6 h-6 text-amber-600"></i>
+              <h3 class="text-lg font-extrabold text-slate-900">B. Pembersihan Otomatis</h3>
+            </div>
+
+            <div class="space-y-3">
+              <label class="flex items-center gap-3.5 p-3.5 rounded-xl bg-white border-2 border-slate-200 hover:border-blue-300 cursor-pointer transition-colors">
+                <input id="clean-empty-rows-check" type="checkbox" class="w-6 h-6 rounded-md border-2 border-slate-400 text-dinamika-navy focus:ring-dinamika-navy shrink-0" />
+                <span class="text-base sm:text-lg font-semibold text-slate-800">Hapus baris yang datanya kosong / tidak lengkap</span>
+              </label>
+
+              <label class="flex items-center gap-3.5 p-3.5 rounded-xl bg-white border-2 border-slate-200 hover:border-blue-300 cursor-pointer transition-colors">
+                <input id="clean-duplicate-rows-check" type="checkbox" checked class="w-6 h-6 rounded-md border-2 border-slate-400 text-dinamika-navy focus:ring-dinamika-navy shrink-0" />
+                <span class="text-base sm:text-lg font-semibold text-slate-800">Hapus data ganda (duplikat)</span>
+              </label>
+            </div>
+          </div>
+
+          <!-- Bagian C: Pilih Kolom yang Ingin Disimpan -->
+          <div class="p-5 sm:p-6 rounded-2xl bg-slate-50 border-2 border-slate-200 space-y-4">
+            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+              <div class="flex items-center gap-2.5">
+                <i data-lucide="check-square" class="w-6 h-6 text-emerald-600"></i>
+                <h3 class="text-lg font-extrabold text-slate-900">C. Pilih Kolom yang Ingin Disimpan</h3>
+              </div>
+
+              <div class="flex items-center gap-2.5">
+                <button id="select-all-cols-btn" type="button" class="px-4 py-2 rounded-xl bg-white hover:bg-blue-50 text-dinamika-navy border-2 border-blue-200 text-sm sm:text-base font-bold transition-colors">
+                  Pilih Semua
+                </button>
+                <button id="deselect-all-cols-btn" type="button" class="px-4 py-2 rounded-xl bg-white hover:bg-slate-100 text-slate-700 border-2 border-slate-300 text-sm sm:text-base font-bold transition-colors">
+                  Batal Semua
+                </button>
+              </div>
+            </div>
+
+            <div id="column-selector-grid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3 max-h-72 overflow-y-auto custom-scrollbar pr-1">
+              <div class="col-span-full text-center py-6 text-base text-slate-500">
+                Daftar kolom akan muncul di sini setelah Anda memilih file CSV pada Langkah 1.
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- =============================================================== -->
+        <!-- LANGKAH 3: SIMPAN KE EXCEL                                      -->
+        <!-- =============================================================== -->
+        <div class="glass-card rounded-3xl p-6 sm:p-8 space-y-6">
+          <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+            <div class="flex items-center gap-3.5">
+              <span class="w-11 h-11 rounded-2xl bg-emerald-600 text-white text-xl font-extrabold flex items-center justify-center shrink-0 shadow-sm">3</span>
+              <div>
+                <h2 class="text-xl sm:text-2xl font-extrabold text-slate-900">Langkah 3: Simpan ke Excel</h2>
+                <p id="preview-caption" class="text-sm sm:text-base text-slate-600">
+                  Periksa contoh tampilan tabel di bawah ini, lalu tekan tombol hijau untuk mengunduh file Excel.
+                </p>
+              </div>
+            </div>
+          </div>
+
+          <!-- Tabel Pratinjau (10 Baris Pertama, Huruf Besar & Kontras Tinggi) -->
+          <div class="rounded-2xl border-2 border-slate-300 bg-white overflow-hidden shadow-inner">
+            <div class="overflow-x-auto custom-scrollbar">
+              <table class="w-full text-left border-collapse text-base">
+                <thead id="preview-thead" class="bg-slate-900 text-white">
+                  <tr>
+                    <th class="py-3.5 px-4 font-bold w-14">No</th>
+                    <th class="py-3.5 px-4 font-bold">Contoh Data Tabel</th>
+                  </tr>
+                </thead>
+                <tbody id="preview-tbody" class="divide-y divide-slate-200 text-slate-900">
+                  <tr>
+                    <td colspan="2" class="py-12 px-6 text-center text-base text-slate-500">
+                      Belum ada data yang ditampilkan. Silakan pilih file CSV Anda pada <strong>Langkah 1</strong> di atas.
+                    </td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+
+          <!-- Tombol Download Utama & Tombol Reset -->
+          <div class="flex flex-col sm:flex-row items-center justify-between gap-4 pt-2">
+            <button id="export-xlsx-btn" type="button" disabled class="w-full sm:w-auto flex-1 inline-flex items-center justify-center gap-3 px-8 py-4 rounded-2xl bg-emerald-600 hover:bg-emerald-700 disabled:bg-slate-300 disabled:text-slate-500 disabled:cursor-not-allowed text-white font-extrabold text-lg sm:text-xl shadow-lg shadow-emerald-600/25 transition-all">
+              <i data-lucide="download" class="w-6 h-6"></i>
+              <span>Download File Excel (.xlsx)</span>
+            </button>
+
+            <button id="reset-all-btn" type="button" class="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-5 py-4 rounded-2xl bg-white hover:bg-rose-50 text-slate-700 hover:text-rose-700 border-2 border-slate-300 hover:border-rose-300 font-bold text-base transition-colors">
+              <i data-lucide="rotate-ccw" class="w-5 h-5"></i>
+              <span>Reset / Mulai Ulang</span>
+            </button>
+          </div>
+        </div>
+
+      </div>
+    </section>
+
+  </main>
+
+  <!-- Footer Sederhana -->
+  <footer class="relative z-10 border-t border-slate-200 bg-white/90 py-6 px-4 sm:px-6 lg:px-8">
+    <div class="max-w-5xl mx-auto flex flex-col sm:flex-row items-center justify-between gap-3 text-sm text-slate-600">
+      <p class="font-bold text-slate-800">Pengolah File CSV — Jurnal Nasional Dinamika (UMP)</p>
+      <a href="https://jurnalnasional.ump.ac.id/index.php/Dinamika" target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-1.5 text-dinamika-navy hover:underline font-semibold">
+        <span>jurnalnasional.ump.ac.id/index.php/Dinamika</span>
+        <i data-lucide="external-link" class="w-4 h-4"></i>
+      </a>
+    </div>
+  </footer>
+
+  <!-- Main Application Script -->
+  <script>
+    /**
+     * =========================================================================
+     * 1. INISIALISASI IKON & PESAN PEMBERITAHUAN RAMAH PENGGUNA
+     * =========================================================================
+     */
+    lucide.createIcons();
+
+    function showToast(message, type = 'info') {
+      const container = document.getElementById('toast-container');
+      const toast = document.createElement('div');
+      const styles = {
+        success: 'bg-emerald-900 text-white border-emerald-400',
+        error: 'bg-rose-900 text-white border-rose-400',
+        info: 'bg-slate-900 text-white border-blue-400',
+      };
+      const icons = {
+        success: 'check-circle-2',
+        error: 'alert-circle',
+        info: 'info',
+      };
+
+      toast.className = `pointer-events-auto flex items-center gap-3 px-5 py-4 rounded-2xl border-2 shadow-xl text-base font-semibold transform translate-y-4 opacity-0 transition-all duration-300 ${styles[type] || styles.info}`;
+      toast.innerHTML = `
+        <i data-lucide="${icons[type] || 'info'}" class="w-5 h-5 shrink-0"></i>
+        <span class="flex-1">${message}</span>
+      `;
+      container.appendChild(toast);
+      lucide.createIcons({ root: toast });
+
+      requestAnimationFrame(() => {
+        toast.classList.remove('translate-y-4', 'opacity-0');
+      });
+
+      setTimeout(() => {
+        toast.classList.add('translate-y-2', 'opacity-0');
+        setTimeout(() => toast.remove(), 300);
+      }, 3600);
+    }
+
+    /**
+     * =========================================================================
+     * 2. LATAR ANIMASI 3D HALUS (THREE.JS + GSAP SCROLLTRIGGER)
+     * =========================================================================
+     */
+    (function init3DScrollScene() {
+      const canvas = document.getElementById('bg-canvas');
+      const toggleBtn = document.getElementById('toggle-3d-btn');
+      const toggleLabel = document.getElementById('toggle-3d-label');
+
+      let is3DEnabled = true;
+      let animationFrameId = null;
+
+      const scene = new THREE.Scene();
+      scene.fog = new THREE.FogExp2(0xF8FAFC, 0.032);
+
+      const camera = new THREE.PerspectiveCamera(45, window.innerWidth / window.innerHeight, 0.1, 100);
+      camera.position.set(0, 0, 14);
+
+      const renderer = new THREE.WebGLRenderer({
+        canvas: canvas,
+        antialias: true,
+        alpha: true,
+        powerPreference: 'high-performance'
+      });
+      renderer.setSize(window.innerWidth, window.innerHeight);
+      renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+
+      const ambientLight = new THREE.AmbientLight(0xffffff, 0.9);
+      scene.add(ambientLight);
+
+      const dirLight1 = new THREE.DirectionalLight(0x0047AB, 1.25);
+      dirLight1.position.set(8, 12, 10);
+      scene.add(dirLight1);
+
+      const dirLight2 = new THREE.DirectionalLight(0xF5B800, 1.0);
+      dirLight2.position.set(-10, -8, 6);
+      scene.add(dirLight2);
+
+      const masterGroup = new THREE.Group();
+      masterGroup.position.set(3.4, 0.2, 0);
+      scene.add(masterGroup);
+
+      // Bentuk Kristal Biru Royal & Garis Emas
+      const coreGeo = new THREE.IcosahedronGeometry(2.1, 1);
+      const coreMat = new THREE.MeshPhysicalMaterial({
+        color: 0x0047AB,
+        roughness: 0.25,
+        metalness: 0.15,
+        transparent: true,
+        opacity: 0.14,
+        flatShading: true
+      });
+      const coreMesh = new THREE.Mesh(coreGeo, coreMat);
+      masterGroup.add(coreMesh);
+
+      const wireGeo = new THREE.WireframeGeometry(coreGeo);
+      const wireMat = new THREE.LineBasicMaterial({
+        color: 0xF5B800,
+        transparent: true,
+        opacity: 0.34
+      });
+      const wireMesh = new THREE.LineSegments(wireGeo, wireMat);
+      masterGroup.add(wireMesh);
+
+      // Lembaran Mengambang Lembut
+      const platesGroup = new THREE.Group();
+      masterGroup.add(platesGroup);
+
+      const plateGeometry = new THREE.BoxGeometry(1.4, 1.9, 0.06);
+      const plateColors = [0x0047AB, 0x0052CC, 0x38BDF8, 0xF5B800];
+      const plates = [];
+
+      for (let i = 0; i < 8; i++) {
+        const angle = (i / 8) * Math.PI * 2;
+        const radius = 3.6 + (i % 2) * 0.6;
+        const mat = new THREE.MeshStandardMaterial({
+          color: plateColors[i % plateColors.length],
+          roughness: 0.4,
+          metalness: 0.1,
+          transparent: true,
+          opacity: 0.16
+        });
+        const plate = new THREE.Mesh(plateGeometry, mat);
+        plate.position.set(
+          Math.cos(angle) * radius,
+          Math.sin(angle) * (radius * 0.7),
+          ((i % 3) - 1) * 1.4
+        );
+        plate.rotation.set(0.3 * i, 0.5 * i, 0.2);
+
+        const edges = new THREE.LineSegments(
+          new THREE.EdgesGeometry(plateGeometry),
+          new THREE.LineBasicMaterial({ color: i % 2 === 0 ? 0xF5B800 : 0x38BDF8, transparent: true, opacity: 0.36 })
+        );
+        plate.add(edges);
+
+        platesGroup.add(plate);
+        plates.push({ mesh: plate, baseY: plate.position.y, phase: i * 0.8 });
+      }
+
+      // Titik-titik Cahaya Halus
+      const nodeCount = 36;
+      const nodePositions = new Float32Array(nodeCount * 3);
+      for (let i = 0; i < nodeCount; i++) {
+        nodePositions[i * 3] = (Math.random() - 0.5) * 18;
+        nodePositions[i * 3 + 1] = (Math.random() - 0.5) * 14;
+        nodePositions[i * 3 + 2] = (Math.random() - 0.5) * 10;
+      }
+      const particlesGeo = new THREE.BufferGeometry();
+      particlesGeo.setAttribute('position', new THREE.BufferAttribute(nodePositions, 3));
+      const particlesMat = new THREE.PointsMaterial({
+        color: 0x0052CC,
+        size: 0.1,
+        transparent: true,
+        opacity: 0.4
+      });
+      const particleSystem = new THREE.Points(particlesGeo, particlesMat);
+      scene.add(particleSystem);
+
+      function updateResponsiveLayout() {
+        camera.aspect = window.innerWidth / window.innerHeight;
+        camera.updateProjectionMatrix();
+        renderer.setSize(window.innerWidth, window.innerHeight);
+
+        if (window.innerWidth < 1024) {
+          masterGroup.position.x = 0;
+          masterGroup.scale.setScalar(0.75);
+        } else {
+          masterGroup.position.x = 3.4;
+          masterGroup.scale.setScalar(1.0);
+        }
+      }
+      window.addEventListener('resize', updateResponsiveLayout);
+      updateResponsiveLayout();
+
+      let mouseX = 0;
+      let mouseY = 0;
+      window.addEventListener('mousemove', (e) => {
+        mouseX = (e.clientX / window.innerWidth - 0.5) * 0.4;
+        mouseY = (e.clientY / window.innerHeight - 0.5) * 0.4;
+      });
+
+      gsap.registerPlugin(ScrollTrigger);
+
+      gsap.from('.hero-animate', {
+        y: 22,
+        opacity: 0,
+        duration: 0.8,
+        ease: 'power3.out'
+      });
+
+      const scrollTimeline = gsap.timeline({
+        scrollTrigger: {
+          trigger: 'body',
+          start: 'top top',
+          end: 'bottom bottom',
+          scrub: 1.2
+        }
+      });
+
+      scrollTimeline
+        .to(masterGroup.rotation, {
+          y: Math.PI * 1.5,
+          x: 0.4,
+          z: 0.2,
+          ease: 'none'
+        }, 0)
+        .to(masterGroup.position, {
+          x: window.innerWidth < 1024 ? 0 : -3.6,
+          y: -0.5,
+          z: -2.0,
+          ease: 'none'
+        }, 0)
+        .to(platesGroup.scale, {
+          x: 1.2,
+          y: 1.2,
+          z: 1.2,
+          ease: 'none'
+        }, 0);
+
+      const clock = new THREE.Clock();
+      function animate() {
+        if (!is3DEnabled) return;
+        animationFrameId = requestAnimationFrame(animate);
+
+        const elapsed = clock.getElapsedTime();
+
+        coreMesh.rotation.y += 0.002;
+        wireMesh.rotation.y += 0.002;
+        wireMesh.rotation.x = Math.sin(elapsed * 0.25) * 0.1;
+        particleSystem.rotation.y = elapsed * 0.025;
+
+        plates.forEach((p) => {
+          p.mesh.position.y = p.baseY + Math.sin(elapsed * 0.9 + p.phase) * 0.15;
+          p.mesh.rotation.z += 0.0015;
+        });
+
+        camera.position.x += (mouseX - camera.position.x) * 0.03;
+        camera.position.y += (-mouseY - camera.position.y) * 0.03;
+        camera.lookAt(0, 0, 0);
+
+        renderer.render(scene, camera);
+      }
+
+      window.addEventListener('load', () => {
+        if (is3DEnabled) animate();
+      });
+
+      toggleBtn.addEventListener('click', () => {
+        is3DEnabled = !is3DEnabled;
+        if (is3DEnabled) {
+          canvas.style.opacity = '0.72';
+          toggleLabel.textContent = 'Animasi 3D: Nyala';
+          animate();
+          showToast('Animasi latar 3D dinyalakan.', 'info');
+        } else {
+          canvas.style.opacity = '0';
+          toggleLabel.textContent = 'Animasi 3D: Mati';
+          if (animationFrameId) cancelAnimationFrame(animationFrameId);
+          showToast('Animasi latar 3D dimatikan.', 'info');
+        }
+      });
+    })();
+
+    /**
+     * =========================================================================
+     * 3. MESIN PENGOLAH DATA CSV SEDERHANA (100% DI KOMPUTER PENGGUNA)
+     * =========================================================================
+     */
+    const state = {
+      fileName: '',
+      rawHeaders: [],
+      rawRows: [],
+      processedHeaders: [],
+      processedRows: [],
+      selectedColumns: {},
+      activeSplit: null, // { column: string, separator: string } atau null
+    };
+
+    // Contoh Data Sederhana Jurnal Dinamika UMP
+    const SAMPLE_OJS_CSV = `ID Artikel;Judul Artikel;Daftar Penulis;Instansi / Kampus;Email Korespondensi;Status Naskah
+10421;Pengembangan Media Pembelajaran Interaktif Berbasis Kearifan Lokal Banyumas di SD;Siti Rahmawati; Ahmad Fauzi; Budi Santoso;Universitas Muhammadiyah Purwokerto;siti.rahmawati@ump.ac.id;Terbit
+10425;Implementasi Model Problem Based Learning untuk Literasi Numerasi Kelas V;Dewi Lestari; Hendra Wijaya;Universitas Negeri Yogyakarta;dewi.lestari@uny.ac.id;Terbit
+10428;Analisis Kesulitan Membaca Permulaan pada Siswa Fase A Kurikulum Merdeka;Nurul Hidayah;SD Muhammadiyah 1 Purbalingga;nurul.hidayah@sdm1pbg.sch.id;Proses Review
+10425;Implementasi Model Problem Based Learning untuk Literasi Numerasi Kelas V;Dewi Lestari; Hendra Wijaya;Universitas Negeri Yogyakarta;dewi.lestari@uny.ac.id;Terbit
+10433;Penguatan Profil Pelajar Pancasila Melalui Proyek Sekolah Hijau di Banyumas;Rizky Pratama; Anisa Fitriani;Universitas Muhammadiyah Purwokerto;rizky.pratama@ump.ac.id;Siap Terbit
+10439;Efektivitas Asesmen Diagnostik Kognitif dalam Pembelajaran Matematika SD;Bagus Setiawan;Universitas Ahmad Dahlan;;Data Belum Lengkap
+10444;Pemanfaatan Gim Edukasi Digital untuk Motivasi Belajar IPA Siswa SD;Kartika Sari; Dimas Saputra;Universitas Muhammadiyah Purwokerto;kartika.sari@ump.ac.id;Terbit`;
+
+    const el = {
+      heroPickFileBtn: document.getElementById('hero-pick-file-btn'),
+      heroLoadSampleBtn: document.getElementById('hero-load-sample-btn'),
+      dropzone: document.getElementById('dropzone'),
+      fileInput: document.getElementById('csv-file-input'),
+      fileSuccessBox: document.getElementById('file-success-box'),
+      fileSuccessMessage: document.getElementById('file-success-message'),
+      changeFileBtn: document.getElementById('change-file-btn'),
+
+      splitColumnSelect: document.getElementById('split-column-select'),
+      splitDelimiterSelect: document.getElementById('split-delimiter-select'),
+      applySplitBtn: document.getElementById('apply-split-btn'),
+      splitActiveNotice: document.getElementById('split-active-notice'),
+      splitActiveText: document.getElementById('split-active-text'),
+      cancelSplitBtn: document.getElementById('cancel-split-btn'),
+
+      cleanEmptyRowsCheck: document.getElementById('clean-empty-rows-check'),
+      cleanDuplicateRowsCheck: document.getElementById('clean-duplicate-rows-check'),
+
+      selectAllColsBtn: document.getElementById('select-all-cols-btn'),
+      deselectAllColsBtn: document.getElementById('deselect-all-cols-btn'),
+      columnSelectorGrid: document.getElementById('column-selector-grid'),
+
+      previewCaption: document.getElementById('preview-caption'),
+      previewThead: document.getElementById('preview-thead'),
+      previewTbody: document.getElementById('preview-tbody'),
+      exportXlsxBtn: document.getElementById('export-xlsx-btn'),
+      resetAllBtn: document.getElementById('reset-all-btn'),
+    };
+
+    /**
+     * Membaca dan mengenali pemisah file CSV secara otomatis
+     */
+    function parseCsvData(csvText, fileName = 'data_jurnal.csv') {
+      if (!csvText || !csvText.trim()) {
+        showToast('File CSV terlihat kosong. Silakan pilih file yang lain.', 'error');
+        return;
+      }
+
+      const result = Papa.parse(csvText, {
+        header: true,
+        skipEmptyLines: 'greedy',
+      });
+
+      if (!result.meta.fields || result.meta.fields.length === 0 || result.data.length === 0) {
+        showToast('Maaf, isi file CSV tidak dapat dibaca. Pastikan format file benar.', 'error');
+        return;
+      }
+
+      state.fileName = fileName;
+      state.rawHeaders = result.meta.fields;
+      state.rawRows = result.data;
+      state.selectedColumns = {};
+      state.activeSplit = null;
+
+      // Isi pilihan kolom pada Bagian A (Pisahkan Nama / Kolom)
+      let optionsHtml = '<option value="">-- Tidak perlu dipisah --</option>';
+      state.rawHeaders.forEach((header) => {
+        optionsHtml += `<option value="${escapeHtml(header)}">${escapeHtml(header)}</option>`;
+      });
+      el.splitColumnSelect.innerHTML = optionsHtml;
+      el.splitActiveNotice.classList.add('hidden');
+
+      // Tampilkan kotak hijau konfirmasi file
+      el.fileSuccessBox.classList.remove('hidden');
+      el.fileSuccessMessage.textContent = `Berhasil! Ditemukan ${state.rawRows.length} baris data dari file ${state.fileName}`;
+
+      processDataPipeline();
+      showToast(`File "${state.fileName}" berhasil dimuat.`, 'success');
+    }
+
+    /**
+     * Menjalankan pengolahan data sesuai pilihan sederhana pengguna
+     */
+    function processDataPipeline() {
+      if (state.rawRows.length === 0) {
+        renderEmptyState();
+        return;
+      }
+
+      // 1. Rapikan spasi berlebih secara otomatis
+      let workingRows = state.rawRows.map((row) => {
+        const cleanObj = {};
+        state.rawHeaders.forEach((h) => {
+          cleanObj[h] = row[h] !== undefined && row[h] !== null ? String(row[h]).trim() : '';
+        });
+        return cleanObj;
+      });
+
+      let currentHeaders = [...state.rawHeaders];
+
+      // 2. Jika pengguna memilih "Pisahkan Sekarang" pada kolom tertentu
+      if (state.activeSplit && currentHeaders.includes(state.activeSplit.column)) {
+        const targetCol = state.activeSplit.column;
+        const sep = state.activeSplit.separator;
+
+        // Hitung jumlah pecahan terbanyak (maksimal 6 kolom agar tetap rapi)
+        let maxParts = 2;
+        workingRows.forEach((row) => {
+          const val = row[targetCol] || '';
+          if (val) {
+            const count = val.split(sep).map((s) => s.trim()).filter(Boolean).length;
+            if (count > maxParts) maxParts = Math.min(6, count);
+          }
+        });
+
+        // Buat nama kolom baru yang ramah dibaca (misal: Daftar Penulis 1, Daftar Penulis 2)
+        const baseLabel = targetCol.replace(/^Daftar\s+/i, '');
+        const newHeaders = [];
+        for (let i = 1; i <= maxParts; i++) {
+          newHeaders.push(`${baseLabel} ${i}`);
+        }
+
+        workingRows = workingRows.map((row) => {
+          const val = row[targetCol] || '';
+          const parts = val ? val.split(sep).map((s) => s.trim()).filter(Boolean) : [];
+          const nextRow = { ...row };
+          newHeaders.forEach((nh, idx) => {
+            nextRow[nh] = parts[idx] || '';
+          });
+          delete nextRow[targetCol];
+          return nextRow;
+        });
+
+        const colIndex = currentHeaders.indexOf(targetCol);
+        currentHeaders.splice(colIndex, 1, ...newHeaders);
+      }
+
+      // Pastikan status centang kolom sinkron
+      currentHeaders.forEach((h) => {
+        if (state.selectedColumns[h] === undefined) {
+          state.selectedColumns[h] = true;
+        }
+      });
+      Object.keys(state.selectedColumns).forEach((k) => {
+        if (!currentHeaders.includes(k)) {
+          delete state.selectedColumns[k];
+        }
+      });
+
+      state.processedHeaders = currentHeaders;
+      const activeCols = currentHeaders.filter((h) => state.selectedColumns[h]);
+
+      // 3. Hapus baris yang datanya kosong / tidak lengkap jika dicentang
+      if (el.cleanEmptyRowsCheck.checked && activeCols.length > 0) {
+        workingRows = workingRows.filter((row) =>
+          activeCols.every((col) => row[col] !== undefined && row[col] !== null && String(row[col]).trim() !== '')
+        );
+      }
+
+      // 4. Hapus data ganda (duplikat) jika dicentang
+      if (el.cleanDuplicateRowsCheck.checked && activeCols.length > 0) {
+        const seen = new Set();
+        workingRows = workingRows.filter((row) => {
+          const signature = activeCols.map((col) => String(row[col] || '').toLowerCase().trim()).join('||');
+          if (seen.has(signature)) return false;
+          seen.add(signature);
+          return true;
+        });
+      }
+
+      state.processedRows = workingRows;
+
+      renderColumnCheckboxes();
+      renderPreviewTable();
+    }
+
+    /**
+     * Menampilkan daftar kotak centang kolom dengan huruf besar & mudah diklik
+     */
+    function renderColumnCheckboxes() {
+      if (state.processedHeaders.length === 0) {
+        el.columnSelectorGrid.innerHTML = `
+          <div class="col-span-full text-center py-6 text-base text-slate-500">
+            Daftar kolom akan muncul di sini setelah Anda memilih file CSV pada Langkah 1.
+          </div>
+        `;
+        return;
+      }
+
+      el.columnSelectorGrid.innerHTML = state.processedHeaders
+        .map((col) => {
+          const checked = !!state.selectedColumns[col];
+          return `
+            <label class="flex items-center gap-3 p-3.5 rounded-xl border-2 cursor-pointer transition-all ${
+              checked ? 'bg-blue-50/90 border-dinamika-navy text-slate-900' : 'bg-white border-slate-200 text-slate-500'
+            }">
+              <input type="checkbox" data-col-name="${escapeHtml(col)}" ${checked ? 'checked' : ''} class="w-5 h-5 rounded border-slate-400 text-dinamika-navy focus:ring-dinamika-navy shrink-0" />
+              <span class="text-base font-bold truncate" title="${escapeHtml(col)}">${escapeHtml(col)}</span>
+            </label>
+          `;
+        })
+        .join('');
+
+      el.columnSelectorGrid.querySelectorAll('input[type="checkbox"]').forEach((cb) => {
+        cb.addEventListener('change', (e) => {
+          const colName = e.target.getAttribute('data-col-name');
+          state.selectedColumns[colName] = e.target.checked;
+          processDataPipeline();
+        });
+      });
+    }
+
+    /**
+     * Menampilkan pratinjau tabel (10 baris pertama) dengan kontras tinggi
+     */
+    function renderPreviewTable() {
+      const activeCols = state.processedHeaders.filter((h) => state.selectedColumns[h]);
+      const readyToDownload = state.processedRows.length > 0 && activeCols.length > 0;
+
+      el.exportXlsxBtn.disabled = !readyToDownload;
+
+      if (activeCols.length === 0) {
+        el.previewThead.innerHTML = `<tr><th class="py-3.5 px-4 font-bold">Belum ada kolom dipilih</th></tr>`;
+        el.previewTbody.innerHTML = `<tr><td class="py-10 px-6 text-center text-base text-slate-500">Silakan centang minimal satu kolom pada <strong>Langkah 2 Bagian C</strong>.</td></tr>`;
+        el.previewCaption.textContent = 'Pilih minimal satu kolom untuk melihat pratinjau.';
+        return;
+      }
+
+      el.previewThead.innerHTML = `
+        <tr>
+          <th class="py-3.5 px-4 font-bold w-14 border-r border-slate-700">No</th>
+          ${activeCols.map((col) => `<th class="py-3.5 px-4 font-bold whitespace-nowrap border-r border-slate-700 last:border-none">${escapeHtml(col)}</th>`).join('')}
+        </tr>
+      `;
+
+      if (state.processedRows.length === 0) {
+        el.previewTbody.innerHTML = `
+          <tr>
+            <td colspan="${activeCols.length + 1}" class="py-10 px-6 text-center text-base text-slate-500">
+              Semua baris tersaring karena datanya kosong. Coba hilangkan centang pada pilihan pembersihan di Langkah 2.
+            </td>
+          </tr>
+        `;
+        el.previewCaption.textContent = '0 baris tersisa.';
+        return;
+      }
+
+      const previewRows = state.processedRows.slice(0, 10);
+      el.previewTbody.innerHTML = previewRows
+        .map((row, index) => {
+          const cells = activeCols
+            .map((col) => {
+              const val = row[col] ?? '';
+              const isEmpty = String(val).trim() === '';
+              return `<td class="py-3.5 px-4 max-w-xs truncate border-r border-slate-200 last:border-none ${
+                isEmpty ? 'bg-amber-50 text-amber-800 italic' : 'text-slate-900'
+              }" title="${escapeHtml(String(val))}">${isEmpty ? '(kosong)' : escapeHtml(String(val))}</td>`;
+            })
+            .join('');
+
+          return `
+            <tr class="hover:bg-blue-50/50">
+              <td class="py-3.5 px-4 font-bold text-slate-600 border-r border-slate-200">${index + 1}</td>
+              ${cells}
+            </tr>
+          `;
+        })
+        .join('');
+
+      el.previewCaption.textContent = `Menampilkan ${previewRows.length} contoh baris pertama dari total ${state.processedRows.length} baris yang siap disimpan ke Excel.`;
+    }
+
+    /**
+     * Mengembalikan aplikasi ke kondisi awal
+     */
+    function renderEmptyState() {
+      state.fileName = '';
+      state.rawHeaders = [];
+      state.rawRows = [];
+      state.processedHeaders = [];
+      state.processedRows = [];
+      state.selectedColumns = {};
+      state.activeSplit = null;
+
+      el.fileInput.value = '';
+      el.fileSuccessBox.classList.add('hidden');
+      el.splitColumnSelect.innerHTML = '<option value="">-- Tidak perlu dipisah --</option>';
+      el.splitActiveNotice.classList.add('hidden');
+
+      el.columnSelectorGrid.innerHTML = `
+        <div class="col-span-full text-center py-6 text-base text-slate-500">
+          Daftar kolom akan muncul di sini setelah Anda memilih file CSV pada Langkah 1.
+        </div>
+      `;
+
+      el.previewThead.innerHTML = `
+        <tr>
+          <th class="py-3.5 px-4 font-bold w-14">No</th>
+          <th class="py-3.5 px-4 font-bold">Contoh Data Tabel</th>
+        </tr>
+      `;
+      el.previewTbody.innerHTML = `
+        <tr>
+          <td colspan="2" class="py-12 px-6 text-center text-base text-slate-500">
+            Belum ada data yang ditampilkan. Silakan pilih file CSV Anda pada <strong>Langkah 1</strong> di atas.
+          </td>
+        </tr>
+      `;
+      el.previewCaption.textContent = 'Periksa contoh tampilan tabel di bawah ini, lalu tekan tombol hijau untuk mengunduh file Excel.';
+      el.exportXlsxBtn.disabled = true;
+    }
+
+    /**
+     * Mengunduh hasil sebagai file Excel (.xlsx) dengan nama otomatis bertanggal
+     */
+    function downloadExcelFile() {
+      const activeCols = state.processedHeaders.filter((h) => state.selectedColumns[h]);
+      if (state.processedRows.length === 0 || activeCols.length === 0) return;
+
+      try {
+        const exportRows = state.processedRows.map((row) => {
+          const obj = {};
+          activeCols.forEach((col) => {
+            obj[col] = row[col] ?? '';
+          });
+          return obj;
+        });
+
+        const worksheet = XLSX.utils.json_to_sheet(exportRows);
+        const workbook = XLSX.utils.book_new();
+        XLSX.utils.book_append_sheet(workbook, worksheet, 'Jurnal Dinamika');
+
+        worksheet['!cols'] = activeCols.map((col) => ({
+          wch: Math.min(45, Math.max(col.length + 5, 18))
+        }));
+
+        const today = new Date().toISOString().slice(0, 10);
+        const outputFileName = `Data_Jurnal_Dinamika_${today}.xlsx`;
+
+        XLSX.writeFile(workbook, outputFileName);
+        showToast(`Berhasil! File "${outputFileName}" telah diunduh ke komputer Anda.`, 'success');
+      } catch (err) {
+        console.error(err);
+        showToast('Maaf, terjadi kendala saat menyimpan file Excel.', 'error');
+      }
+    }
+
+    function escapeHtml(str) {
+      return String(str)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#039;');
+    }
+
+    /**
+     * =========================================================================
+     * 4. PENGHUBUNG TOMBOL & INTERAKSI PENGGUNA
+     * =========================================================================
+     */
+    function readUploadedFile(file) {
+      const reader = new FileReader();
+      reader.onload = (evt) => {
+        parseCsvData(evt.target.result, file.name);
+      };
+      reader.onerror = () => {
+        showToast('File tidak dapat dibaca. Silakan coba pilih ulang.', 'error');
+      };
+      reader.readAsText(file, 'UTF-8');
+    }
+
+    el.heroPickFileBtn.addEventListener('click', () => el.fileInput.click());
+    el.dropzone.addEventListener('click', () => el.fileInput.click());
+    el.changeFileBtn.addEventListener('click', () => el.fileInput.click());
+
+    el.fileInput.addEventListener('change', (e) => {
+      const file = e.target.files[0];
+      if (file) readUploadedFile(file);
+    });
+
+    ['dragenter', 'dragover'].forEach((evtName) => {
+      el.dropzone.addEventListener(evtName, (e) => {
+        e.preventDefault();
+        el.dropzone.classList.add('dropzone-active');
+      });
+    });
+
+    ['dragleave', 'drop'].forEach((evtName) => {
+      el.dropzone.addEventListener(evtName, (e) => {
+        e.preventDefault();
+        el.dropzone.classList.remove('dropzone-active');
+      });
+    });
+
+    el.dropzone.addEventListener('drop', (e) => {
+      const file = e.dataTransfer.files[0];
+      if (file) readUploadedFile(file);
+    });
+
+    // Tombol Coba Contoh Data
+    el.heroLoadSampleBtn.addEventListener('click', () => {
+      parseCsvData(SAMPLE_OJS_CSV, 'Contoh_Data_Jurnal_Dinamika.csv');
+      document.getElementById('workspace').scrollIntoView({ behavior: 'smooth' });
+    });
+
+    // Tombol Pisahkan Sekarang
+    el.applySplitBtn.addEventListener('click', () => {
+      if (state.rawRows.length === 0) {
+        showToast('Silakan pilih file CSV terlebih dahulu pada Langkah 1.', 'info');
+        return;
+      }
+      const chosenCol = el.splitColumnSelect.value;
+      const chosenSep = el.splitDelimiterSelect.value;
+
+      if (!chosenCol) {
+        showToast('Pilih nama kolom yang ingin dipisah terlebih dahulu.', 'info');
+        return;
+      }
+
+      state.activeSplit = { column: chosenCol, separator: chosenSep };
+      el.splitActiveText.textContent = `Kolom "${chosenCol}" sudah dipisahkan berdasarkan tanda (${chosenSep}).`;
+      el.splitActiveNotice.classList.remove('hidden');
+
+      processDataPipeline();
+      showToast(`Kolom "${chosenCol}" berhasil dipisahkan!`, 'success');
+    });
+
+    // Batalkan Pemisahan
+    el.cancelSplitBtn.addEventListener('click', () => {
+      state.activeSplit = null;
+      el.splitColumnSelect.value = '';
+      el.splitActiveNotice.classList.add('hidden');
+      processDataPipeline();
+      showToast('Pemisahan kolom dibatalkan.', 'info');
+    });
+
+    // Checkbox Pembersihan Otomatis
+    el.cleanEmptyRowsCheck.addEventListener('change', processDataPipeline);
+    el.cleanDuplicateRowsCheck.addEventListener('change', processDataPipeline);
+
+    // Pilih Semua / Batal Semua Kolom
+    el.selectAllColsBtn.addEventListener('click', () => {
+      state.processedHeaders.forEach((h) => (state.selectedColumns[h] = true));
+      processDataPipeline();
+    });
+
+    el.deselectAllColsBtn.addEventListener('click', () => {
+      state.processedHeaders.forEach((h) => (state.selectedColumns[h] = false));
+      processDataPipeline();
+    });
+
+    // Tombol Download Excel & Reset
+    el.exportXlsxBtn.addEventListener('click', downloadExcelFile);
+
+    el.resetAllBtn.addEventListener('click', () => {
+      renderEmptyState();
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+      showToast('Semua data sudah dibersihkan. Silakan mulai dari awal.', 'info');
+    });
+  </script>
+</body>
+</html>
